@@ -1,0 +1,4 @@
+.workbuddy/
+*.py
+*.json
+!灯光设计工具.json

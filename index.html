@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>灯光设计可视化工具</title>
+<meta name="description" content="半自动照明设计可视化工具：导入户型底图、布置射灯/灯带/泛光灯/格栅灯、计算照度、输出灯具清单。">
+<style>
+:root{
+  --bg:#1a1d24;--panel:#23262f;--panel2:#2a2e39;--border:#3a3f4c;
+  --text:#e8eaf0;--muted:#9aa0ae;--accent:#f59e0b;--accent2:#38bdf8;
+  --danger:#ef4444;--success:#22c55e;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none;}
+header{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0;}
+header .logo{font-size:16px;font-weight:600;margin-right:8px;}
+header .logo span{color:var(--accent);}
+.menu-btn{background:transparent;border:none;color:var(--muted);padding:8px 16px;cursor:pointer;font-size:14px;border-radius:8px;transition:all .15s;}
+.menu-btn:hover{color:var(--text);background:var(--panel2);}
+.menu-btn.active{color:var(--accent);background:var(--panel2);font-weight:600;}
+header .spacer{flex:1;}
+.toolbar-btn{background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px;transition:all .15s;}
+.toolbar-btn:hover{border-color:var(--accent);color:var(--accent);}
+.toolbar-btn.primary{background:var(--accent);color:#1a1d24;border-color:var(--accent);font-weight:600;}
+.toolbar-btn.danger{background:var(--danger);color:#fff;border-color:var(--danger);}
+#status{font-size:12px;color:var(--muted);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+main{flex:1;display:flex;overflow:hidden;}
+
+#sidePanel{width:230px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;}
+#sidePanel h3{font-size:13px;font-weight:600;padding:14px 14px 8px;color:var(--muted);}
+.panel-section{display:none;}
+.panel-section.show{display:block;}
+.fixture{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;border-left:3px solid transparent;transition:all .12s;}
+.fixture:hover{background:var(--panel2);}
+.fixture.active{background:var(--panel2);border-left-color:var(--accent);}
+.fixture .icon{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.fixture .meta{flex:1;min-width:0;}
+.fixture .name{font-size:13px;font-weight:500;}
+.fixture .desc{font-size:11px;color:var(--muted);margin-top:2px;}
+.form-group{margin-bottom:12px;padding:0 14px;}
+.form-group label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;}
+.form-group label b{color:var(--text);font-weight:500;}
+input[type=range]{width:100%;accent-color:var(--accent);}
+input[type=number],input[type=text],select{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:6px 8px;border-radius:6px;font-size:13px;}
+.seg{display:flex;gap:4px;}
+.seg button{flex:1;background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:6px 0;border-radius:6px;cursor:pointer;font-size:12px;}
+.seg button.on{background:var(--accent);color:#1a1d24;border-color:var(--accent);font-weight:600;}
+.btn{display:block;width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:8px;cursor:pointer;font-size:13px;margin-bottom:8px;text-align:center;transition:all .15s;}
+.btn:hover{border-color:var(--accent);color:var(--accent);}
+.btn.active{background:var(--accent);color:#1a1d24;border-color:var(--accent);font-weight:600;}
+.btn.primary{background:var(--accent);color:#1a1d24;border-color:var(--accent);font-weight:600;}
+.hint-text{font-size:11px;color:var(--muted);line-height:1.6;padding:0 14px 12px;}
+
+#props{width:270px;background:var(--panel);border-left:1px solid var(--border);flex-shrink:0;overflow-y:auto;padding:14px;}
+#props h3{font-size:13px;font-weight:600;margin-bottom:12px;color:var(--muted);}
+#props .empty{font-size:12px;color:var(--muted);line-height:1.7;}
+.prop-row{margin-bottom:14px;}
+.prop-row label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;}
+.prop-row label b{color:var(--text);font-weight:500;}
+.readout{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;line-height:1.8;margin-bottom:10px;}
+.readout b{color:var(--accent);}
+
+.sel-list{list-style:none;margin-bottom:12px;}
+.sel-list li{padding:7px 10px;border:1px solid var(--border);border-radius:6px;margin-bottom:4px;cursor:pointer;font-size:12px;display:flex;justify-content:space-between;align-items:center;transition:all .12s;}
+.sel-list li:hover{background:var(--panel2);}
+.sel-list li.hl{border-color:var(--accent);background:var(--panel2);}
+.sel-list li .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;}
+
+#canvasWrap{flex:1;position:relative;overflow:hidden;background:#0f1116;background-image:radial-gradient(circle,#1c1f27 1px,transparent 1px);background-size:24px 24px;}
+canvas{position:absolute;top:0;left:0;cursor:crosshair;}
+#hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:var(--muted);font-size:12px;padding:6px 14px;border-radius:16px;pointer-events:none;white-space:nowrap;z-index:10;}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">灯光设计 <span>可视化工具</span></div>
+  <button class="menu-btn active" data-menu="drawing">图纸</button>
+  <button class="menu-btn" data-menu="building">建筑</button>
+  <button class="menu-btn" data-menu="lighting">灯具库</button>
+  <button class="menu-btn" data-menu="analysis">照度分析</button>
+  <div class="spacer"></div>
+  <span id="status"></span>
+  <button class="toolbar-btn" id="btnSave">保存项目</button>
+  <button class="toolbar-btn" id="btnLoad">打开项目</button>
+  <input type="file" id="loadInput" accept=".json" style="display:none">
+  <button class="toolbar-btn danger" id="btnDelete" title="删除选中对象">删除选中</button>
+  <button class="toolbar-btn" id="btnFeedback" title="使用建议反馈">提建议</button>
+</header>
+
+<main>
+  <div id="sidePanel">
+    <div class="panel-section show" id="sec-drawing">
+      <h3>图纸</h3>
+      <div class="form-group">
+        <button class="btn primary" id="btnImport">导入底图（图片）</button>
+        <input type="file" id="fileInput" accept="image/*" style="display:none">
+      </div>
+      <div class="form-group">
+        <button class="btn" id="btnCalibrate">比例校准</button>
+        <p class="hint-text">划一段已知长度的线段，输入实际距离 mm 校准比例。</p>
+      </div>
+      <div class="form-group" id="calibrateInput" style="display:none;">
+        <label>实际距离 <b>(mm)</b></label>
+        <input type="number" id="calibrateValue" placeholder="如 4000">
+        <button class="btn primary" id="calibrateApply" style="margin-top:6px;">确认校准</button>
+      </div>
+      <div class="form-group">
+        <label>当前比例</label>
+        <div class="readout" id="scaleReadout">未校准</div>
+      </div>
+    </div>
+
+    <div class="panel-section" id="sec-building">
+      <h3>建筑</h3>
+      <div class="form-group">
+        <label>层高 <b id="heightVal">2.7 m</b></label>
+        <input type="range" id="heightRange" min="1.8" max="6" step="0.1" value="2.7">
+        <div class="seg" style="margin-top:4px;">
+          <button class="on" data-unit="m">米(m)</button>
+          <button data-unit="mm">毫米(mm)</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <button class="btn" id="btnDrawWall">画墙（多段线）</button>
+        <button class="btn" id="btnCloseWall">闭合当前墙</button>
+        <button class="btn" id="btnCancelWall">取消当前墙</button>
+        <p class="hint-text">画墙时按住 Shift 可锁定水平/垂直，自动显示中轴辅助线。</p>
+      </div>
+      <div class="form-group">
+        <label>墙体粗细</label>
+        <input type="range" id="wallWidthRange" min="1" max="20" step="1" value="6">
+      </div>
+      <div class="form-group">
+        <label>墙体颜色</label>
+        <div class="seg">
+          <button class="on" data-wallcolor="#e8eaf0">白</button>
+          <button data-wallcolor="#9aa0ae">灰</button>
+          <button data-wallcolor="#f59e0b">黄</button>
+          <button data-wallcolor="#38bdf8">蓝</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>墙反射度（0-1）</label>
+        <input type="number" id="wallReflect" min="0" max="1" step="0.05" value="0.8">
+      </div>
+      <div class="form-group">
+        <label>封闭空间填充透明度 <b id="fillOpacityVal">70%</b></label>
+        <input type="range" id="fillOpacityRange" min="0.1" max="0.9" step="0.05" value="0.7">
+      </div>
+      <div class="form-group">
+        <button class="btn" id="btnSetMainWall">设为主空间（先选中墙体）</button>
+        <button class="btn" id="btnClearWall">清空墙体</button>
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="chkSelectLights" style="width:auto;"> 允许选择灯具
+        </label>
+        <p class="hint-text">建筑菜单默认只选墙体。勾选后可同时选择灯具。</p>
+      </div>
+      <div class="form-group">
+        <div class="readout" id="spaceReadout">暂无封闭空间</div>
+      </div>
+    </div>
+
+    <div class="panel-section" id="sec-lighting">
+      <h3>灯具库</h3>
+      <div class="fixture" data-type="spot">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="10" fill="#f59e0b" opacity="0.35"/><circle cx="14" cy="14" r="3" fill="#f59e0b"/></svg></div>
+        <div class="meta"><div class="name">射灯</div><div class="desc">Φ75mm 圆形光斑</div></div>
+      </div>
+      <div class="fixture" data-type="strip">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 28 28"><rect x="4" y="11" width="20" height="4" rx="2" fill="#38bdf8"/><rect x="4" y="16" width="20" height="6" fill="#38bdf8" opacity="0.35"/></svg></div>
+        <div class="meta"><div class="name">灯带</div><div class="desc">单侧洗墙 长度跟随</div></div>
+      </div>
+      <div class="fixture" data-type="flood">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 28 28"><rect x="3" y="12" width="22" height="5" rx="1" fill="none" stroke="#e8eaf0" stroke-width="1.5"/><rect x="3" y="12" width="22" height="5" rx="1" fill="#e8eaf0" opacity="0.15"/></svg></div>
+        <div class="meta"><div class="name">泛光灯</div><div class="desc">300×25mm 无光斑</div></div>
+      </div>
+      <div class="fixture" data-type="grille">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 28 28"><rect x="3" y="12" width="22" height="5" rx="1" fill="none" stroke="#e8eaf0" stroke-width="1.5"/><circle cx="14" cy="3" r="6" fill="#f59e0b" opacity="0.35"/></svg></div>
+        <div class="meta"><div class="name">格栅灯</div><div class="desc">长条+24°光斑</div></div>
+      </div>
+      <div class="fixture" data-type="sample">
+        <div class="icon"><svg width="28" height="28" viewBox="0 0 28 28"><path d="M14 4 L17 11 L24 14 L17 17 L14 24 L11 17 L4 14 L11 11 Z" fill="#22c55e"/></svg></div>
+        <div class="meta"><div class="name">照度采样点</div><div class="desc">点击计算照度</div></div>
+      </div>
+      <h3>灯具参数</h3>
+      <div id="fixtureParamPanel" class="form-group" style="min-height:120px;">
+        <p class="hint-text">点击上方灯具类型，显示对应参数。</p>
+      </div>
+      <h3>灯具库数据</h3>
+      <div class="form-group">
+        <button class="btn" id="btnExportLib">导出灯具库</button>
+        <button class="btn" id="btnImportLib">导入灯具库</button>
+        <input type="file" id="libInput" accept=".json" style="display:none">
+        <button class="btn" id="btnResetLib">恢复默认</button>
+      </div>
+    </div>
+
+    <div class="panel-section" id="sec-analysis">
+      <h3>照度分析</h3>
+      <div class="form-group">
+        <div class="readout" id="analysisReadout">尚未计算。</div>
+      </div>
+      <div class="form-group">
+        <button class="btn primary" id="btnAnalyze">重新计算照度</button>
+      </div>
+      <div class="form-group">
+        <button class="btn" id="btnFixtureList">输出灯具明细清单</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="canvasWrap">
+    <canvas id="baseCanvas"></canvas>
+    <canvas id="wallCanvas"></canvas>
+    <canvas id="lightCanvas"></canvas>
+    <canvas id="overlayCanvas"></canvas>
+    <div id="hint">当前菜单：图纸 · 可导入底图或比例校准</div>
+  </div>
+
+  <div id="props">
+    <h3>属性</h3>
+    <div class="empty" id="propEmpty">未选中对象。<br>拖动鼠标框选灯具或墙体。</div>
+    <div id="propContent" style="display:none;"></div>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ================= 全局状态 ================= */
+const state = {
+  scale:1, offsetX:0, offsetY:0,
+  baseImage:null, baseImageW:0, baseImageH:0, baseImageDataURL:null,
+  scaleFactor:null,
+  menu:'drawing',
+  height:2.7, wallWidth:6, wallColor:'#e8eaf0', wallReflect:0.8,
+  fillOpacity:0.7, // 封闭空间填充透明度
+  fixtures:[], samples:[],   walls:[],
+  currentWall:[],
+  mainWallId:null,
+  selected:null,      // 单选对象（向后兼容）
+  selection:[],       // 多选列表
+  highlightId:null,   // 列表高亮
+  activeType:null, drawing:null,
+  calibrating:false, calibratePts:[],
+  dragging:null, panning:false,
+  marquee:null,       // 框选矩形
+  shiftDown:false,
+  presets:{spotPower:9,spotEfficacy:70,stripPower:10,colorTemp:3500,beam:36,floodPower:30,floodEfficacy:70,grillePower:30,grilleEfficacy:70},
+  selectLightsInBuilding:false,
+  activeFixtureType:null,
+};
+
+const cvs={
+  base:document.getElementById('baseCanvas'),
+  wall:document.getElementById('wallCanvas'),
+  light:document.getElementById('lightCanvas'),
+  overlay:document.getElementById('overlayCanvas'),
+};
+const ctx={base:cvs.base.getContext('2d'),wall:cvs.wall.getContext('2d'),light:cvs.light.getContext('2d'),overlay:cvs.overlay.getContext('2d')};
+const wrap=document.getElementById('canvasWrap');
+let nextId=1;
+const uid=()=>'f'+(nextId++);
+
+const CT_COLOR={3000:'#ffb65c',3500:'#ffd28a',4000:'#fff3d6'};
+const BEAM_DIAM={24:1.15,36:1.75,50:2.52};
+// 灯带安装方式 → 光效损失系数（用于照度分析）
+const STRIP_MOUNT={
+  recess:{label:'回光槽',factor:0.65},
+  upglow:{label:'双眼皮上照',factor:0.85},
+  recess45:{label:'回光槽45°斜照',factor:0.75},
+  linear:{label:'线性灯',factor:0.90},
+};
+
+/* ================= 灯具库数据模型 ================= */
+// 每类灯具的参数定义，可导出/导入/扩展
+const DEFAULT_LIBRARY={
+  spot:{
+    name:'射灯',
+    params:[
+      {key:'power',label:'功率',unit:'W',min:1,max:30,step:1,def:9},
+      {key:'efficacy',label:'光效',unit:'lm/W',min:30,max:150,step:1,def:70},
+      {key:'colorTemp',label:'色温',unit:'K',type:'colorTemp',def:3500},
+      {key:'beam',label:'光束角',unit:'°',type:'beam',options:[24,36,50],def:36},
+    ],
+  },
+  strip:{
+    name:'灯带',
+    params:[
+      {key:'power',label:'功率',unit:'W/m',min:1,max:30,step:1,def:10},
+      {key:'efficacy',label:'光效',unit:'lm/W',min:30,max:150,step:1,def:70},
+      {key:'colorTemp',label:'色温',unit:'K',type:'colorTemp',def:3500},
+      {key:'beam',label:'发光角度',unit:'°',type:'fixed',value:120},
+    ],
+  },
+  flood:{
+    name:'泛光灯',
+    params:[
+      {key:'power',label:'功率',unit:'W',min:1,max:200,step:1,def:30},
+      {key:'efficacy',label:'光效',unit:'lm/W',min:30,max:150,step:1,def:70},
+      {key:'colorTemp',label:'色温',unit:'K',type:'colorTemp',def:3500},
+      {key:'beam',label:'发光角度',unit:'°',type:'fixed',value:120},
+    ],
+  },
+  grille:{
+    name:'格栅灯',
+    params:[
+      {key:'power',label:'功率',unit:'W',min:1,max:200,step:1,def:30},
+      {key:'efficacy',label:'光效',unit:'lm/W',min:30,max:150,step:1,def:70},
+      {key:'colorTemp',label:'色温',unit:'K',type:'colorTemp',def:3500},
+      {key:'beam',label:'光束角',unit:'°',type:'beam',options:[24,36],def:24},
+    ],
+  },
+};
+let LIBRARY=JSON.parse(JSON.stringify(DEFAULT_LIBRARY));
+
+// 每类灯具当前取值（从默认定义生成）
+function buildLibValues(){
+  const v={};
+  for(const t in LIBRARY){
+    v[t]={};
+    LIBRARY[t].params.forEach(p=>{
+      if(p.type==='fixed') v[t][p.key]=p.value;
+      else v[t][p.key]=p.def;
+    });
+  }
+  return v;
+}
+let libValues=buildLibValues();
+
+/* ================= 画布尺寸 ================= */
+function resizeCanvas(){
+  const w=wrap.clientWidth,h=wrap.clientHeight;
+  Object.values(cvs).forEach(c=>{c.width=w;c.height=h;c.style.width=w+'px';c.style.height=h+'px';});
+  render();
+}
+window.addEventListener('resize',resizeCanvas);
+
+/* ================= 坐标 ================= */
+function s2w(sx,sy){return{x:(sx-state.offsetX)/state.scale,y:(sy-state.offsetY)/state.scale};}
+function w2s(wx,wy){return{x:wx*state.scale+state.offsetX,y:wy*state.scale+state.offsetY};}
+
+/* ================= 菜单 ================= */
+document.querySelectorAll('.menu-btn').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('.menu-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.menu=btn.dataset.menu;
+    document.querySelectorAll('.panel-section').forEach(s=>s.classList.remove('show'));
+    document.getElementById('sec-'+state.menu).classList.add('show');
+    state.activeType=null; state.selected=null; state.selection=[]; state.drawing=null; state.calibrating=false;
+    document.querySelectorAll('.fixture').forEach(x=>x.classList.remove('active'));
+    document.getElementById('btnDrawWall').classList.remove('active');
+    updateProps(); updateHint(); render();
+  };
+});
+function updateHint(){
+  const map={
+    drawing:'当前菜单：图纸 · 可导入底图或比例校准',
+    building:'当前菜单：建筑 · 画墙、设层高与反射度',
+    lighting:'当前菜单：灯具库 · 选灯具后点画布放置',
+    analysis:'当前菜单：照度分析 · 点击"重新计算"查看结果',
+  };
+  document.getElementById('hint').textContent=map[state.menu]||'';
+}
+
+/* ================= 图纸：导入 ================= */
+document.getElementById('btnImport').onclick=()=>document.getElementById('fileInput').click();
+document.getElementById('fileInput').onchange=(e)=>{
+  const f=e.target.files[0]; if(!f) return;
+  const img=new Image();
+  img.onload=()=>{
+    state.baseImage=img; state.baseImageW=img.width; state.baseImageH=img.height;
+    state.scaleFactor=null;
+    const c=document.createElement('canvas'); c.width=img.width; c.height=img.height;
+    c.getContext('2d').drawImage(img,0,0);
+    state.baseImageDataURL=c.toDataURL('image/png');
+    fitImage(); resizeCanvas();
+    document.getElementById('status').textContent='已导入底图：'+f.name;
+    updateScaleReadout();
+  };
+  img.src=URL.createObjectURL(f);
+};
+function fitImage(){
+  if(!state.baseImage) return;
+  const w=wrap.clientWidth,h=wrap.clientHeight;
+  const s=Math.min(w/state.baseImageW,h/state.baseImageH)*0.92;
+  state.scale=s; state.offsetX=(w-state.baseImageW*s)/2; state.offsetY=(h-state.baseImageH*s)/2;
+}
+function updateScaleReadout(){
+  const el=document.getElementById('scaleReadout');
+  el.textContent=state.scaleFactor?`1像素=${(1000/state.scaleFactor).toFixed(2)}mm（${state.scaleFactor.toFixed(1)}px/m）`:'未校准，请先做比例校准';
+}
+
+/* ================= 图纸：比例校准 ================= */
+document.getElementById('btnCalibrate').onclick=()=>{
+  state.calibrating=!state.calibrating; state.calibratePts=[]; state.activeType=null;
+  document.getElementById('calibrateInput').style.display=state.calibrating?'block':'none';
+  document.getElementById('btnCalibrate').classList.toggle('active',state.calibrating);
+  document.getElementById('hint').textContent=state.calibrating?'校准模式：点两个点确定线段':'';
+  render();
+};
+document.getElementById('calibrateApply').onclick=()=>{
+  if(state.calibratePts.length<2){alert('请先点两个点');return;}
+  const mm=parseFloat(document.getElementById('calibrateValue').value);
+  if(!mm||mm<=0){alert('请输入实际距离(mm)');return;}
+  const[a,b]=state.calibratePts;
+  const px=Math.hypot(a.x-b.x,a.y-b.y);
+  state.scaleFactor=px/(mm/1000);
+  state.calibrating=false; state.calibratePts=[];
+  document.getElementById('calibrateInput').style.display='none';
+  document.getElementById('btnCalibrate').classList.remove('active');
+  document.getElementById('hint').textContent='比例校准完成';
+  updateScaleReadout(); render();
+};
+
+/* ================= 建筑 ================= */
+document.getElementById('heightRange').oninput=(e)=>{state.height=parseFloat(e.target.value);document.getElementById('heightVal').textContent=state.height+' m';render();};
+document.querySelectorAll('.seg[data-unit]').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('.seg[data-unit]').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById('heightVal').textContent=btn.dataset.unit==='mm'?Math.round(state.height*1000)+' mm':state.height+' m';
+  };
+});
+
+document.getElementById('btnDrawWall').onclick=()=>{
+  state.currentWall=[]; state.activeType=null; state.calibrating=false; state.drawing=null;
+  document.getElementById('btnDrawWall').classList.add('active');
+  document.getElementById('hint').textContent='画墙：依次点击拐点，Shift锁定水平/垂直，点"闭合"完成';
+  render();
+};
+document.getElementById('btnCloseWall').onclick=()=>{
+  if(state.currentWall.length<3){alert('至少3个点');return;}
+  state.walls.push({id:uid(),type:'wall',pts:[...state.currentWall]});
+  state.currentWall=[];
+  document.getElementById('btnDrawWall').classList.remove('active');
+  document.getElementById('hint').textContent='墙体已闭合';
+  updateSpaceReadout(); render();
+};
+document.getElementById('btnCancelWall').onclick=()=>{
+  state.currentWall=[];
+  document.getElementById('btnDrawWall').classList.remove('active');
+  render();
+};
+document.getElementById('btnClearWall').onclick=()=>{
+  if(!confirm('清空所有墙体？'))return;
+  state.walls=[];state.currentWall=[];
+  updateSpaceReadout();render();
+};
+document.getElementById('wallWidthRange').oninput=(e)=>{state.wallWidth=parseInt(e.target.value);render();};
+document.querySelectorAll('[data-wallcolor]').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('[data-wallcolor]').forEach(b=>b.classList.remove('on'));
+    btn.classList.add('on'); state.wallColor=btn.dataset.wallcolor; render();
+  };
+});
+document.getElementById('wallReflect').oninput=(e)=>{state.wallReflect=parseFloat(e.target.value)||0.8;};
+document.getElementById('fillOpacityRange').oninput=(e)=>{state.fillOpacity=parseFloat(e.target.value);document.getElementById('fillOpacityVal').textContent=Math.round(state.fillOpacity*100)+'%';render();};
+document.getElementById('chkSelectLights').onchange=(e)=>{ state.selectLightsInBuilding=e.target.checked; };
+
+// 设为主空间
+document.getElementById('btnSetMainWall').onclick=()=>{
+  const wall=state.selection.find(o=>o.type==='wall' || (o.pts && !o.x && !o.x1));
+  if(!wall){ alert('请先选中一个封闭空间（点击画布上的墙体）'); return; }
+  state.mainWallId=wall.id;
+  document.getElementById('hint').textContent='已设为主空间：'+(wall.name||'未命名');
+  updateSpaceReadout(); render();
+};
+
+function polygonArea(pts){
+  let a=0;
+  for(let i=0;i<pts.length;i++){const j=(i+1)%pts.length;a+=pts[i].x*pts[j].y-pts[j].x*pts[i].y;}
+  return Math.abs(a)/2;
+}
+function updateSpaceReadout(){
+  const el=document.getElementById('spaceReadout');
+  if(state.walls.length===0){el.textContent='暂无封闭空间';return;}
+  let total=0;
+  state.walls.forEach(w=>{total+=polygonArea(w.pts)/Math.pow(state.scaleFactor||100,2);});
+  let html=`封闭空间：${state.walls.length}个<br>`;
+  state.walls.forEach((w,i)=>{
+    const a=polygonArea(w.pts)/Math.pow(state.scaleFactor||100,2);
+    const isMain=state.mainWallId===w.id;
+    html+=`&nbsp;&nbsp;${i+1}. ${w.name||'未命名'}：${a.toFixed(2)}m²${isMain?' <b style="color:var(--accent)">[主]</b>':''}<br>`;
+  });
+  html+=`总面积：<b>${total.toFixed(2)} m²</b> · 层高：<b>${state.height}m</b>`;
+  el.innerHTML=html;
+}
+
+/* ================= 灯具参数面板 ================= */
+function renderFixtureParams(){
+  const panel=document.getElementById('fixtureParamPanel');
+  const t=state.activeFixtureType;
+  if(!t || !LIBRARY[t]){
+    panel.innerHTML='<p class="hint-text">点击上方灯具类型，显示对应参数。</p>';
+    return;
+  }
+  const def=LIBRARY[t];
+  const vals=libValues[t]||{};
+  let html=`<label style="margin-bottom:8px;">${def.name}参数</label>`;
+  def.params.forEach(p=>{
+    if(p.type==='fixed'){
+      html+=`<div class="prop-row"><label>${p.label}：<b>${p.value}${p.unit||''}</b>（固定）</label></div>`;
+    } else if(p.type==='colorTemp'){
+      html+=`<div class="prop-row"><label>${p.label}</label><div class="seg">`;
+      for(const k of ['3000','3500','4000']){
+        html+=`<button data-libkey="${p.key}" data-val="${k}" class="${String(vals[p.key])===k?'on':''}">${k}K</button>`;
+      }
+      html+=`</div></div>`;
+    } else if(p.type==='beam'){
+      html+=`<div class="prop-row"><label>${p.label}</label><div class="seg">`;
+      for(const b of p.options){
+        html+=`<button data-libkey="${p.key}" data-val="${b}" class="${Number(vals[p.key])===b?'on':''}">${b}°</button>`;
+      }
+      html+=`</div></div>`;
+    } else {
+      const val=vals[p.key]!=null?vals[p.key]:p.def;
+      html+=`<div class="prop-row"><label>${p.label}：<b>${val}${p.unit||''}</b></label><input type="range" data-libkey="${p.key}" min="${p.min}" max="${p.max}" step="${p.step}" value="${val}"></div>`;
+    }
+  });
+  panel.innerHTML=html;
+
+  // 绑定滑块
+  panel.querySelectorAll('input[type=range]').forEach(inp=>{
+    inp.oninput=()=>{
+      const key=inp.dataset.libkey;
+      libValues[state.activeFixtureType][key]=parseFloat(inp.value);
+      renderFixtureParams();
+    };
+  });
+  // 绑定seg
+  panel.querySelectorAll('.seg button').forEach(btn=>{
+    btn.onclick=()=>{
+      const key=btn.dataset.libkey;
+      libValues[state.activeFixtureType][key]=btn.dataset.val;
+      renderFixtureParams();
+    };
+  });
+}
+
+document.querySelectorAll('.fixture').forEach(el=>{
+  el.onclick=()=>{
+    document.querySelectorAll('.fixture').forEach(x=>x.classList.remove('active'));
+    el.classList.add('active');
+    state.activeType=el.dataset.type;
+    state.activeFixtureType=(el.dataset.type!=='sample')?el.dataset.type:null;
+    state.selected=null; state.selection=[]; state.drawing=null; state.calibrating=false;
+    document.getElementById('btnDrawWall').classList.remove('active');
+    document.getElementById('hint').textContent=hintFor(el.dataset.type);
+    renderFixtureParams();
+    updateProps(); render();
+  };
+});
+function hintFor(t){
+  const map={spot:'点击放置射灯',strip:'按住拖动划线段（实时算长度）',flood:'点击放置泛光灯',grille:'点击放置格栅灯（长条+24°光斑）',sample:'点击放置采样点'};
+  return map[t]||'';
+}
+
+/* ================= 删除 ================= */
+document.getElementById('btnDelete').onclick=()=>{
+  const ids=new Set(state.selection.map(o=>o.id));
+  if(ids.size===0 && state.selected) ids.add(state.selected.id);
+  if(ids.size===0){return;}
+  state.fixtures=state.fixtures.filter(f=>!ids.has(f.id));
+  state.samples=state.samples.filter(s=>!ids.has(s.id));
+  state.walls=state.walls.filter(w=>!ids.has(w.id));
+  state.selection=[]; state.selected=null; state.highlightId=null;
+  updateSpaceReadout(); updateProps(); render();
+};
+
+/* ================= 保存/加载 ================= */
+document.getElementById('btnSave').onclick=()=>{
+  const data={
+    version:1,
+    scaleFactor:state.scaleFactor,
+    height:state.height, wallWidth:state.wallWidth, wallColor:state.wallColor, wallReflect:state.wallReflect, fillOpacity:state.fillOpacity,
+    baseImageDataURL:state.baseImageDataURL,
+    baseImageW:state.baseImageW, baseImageH:state.baseImageH,
+    fixtures:state.fixtures, samples:state.samples, walls:state.walls,
+    presets:state.presets,
+    mainWallId:state.mainWallId,
+    library:LIBRARY, libValues:libValues,
+  };
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='灯光设计项目.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  document.getElementById('status').textContent='项目已保存';
+};
+document.getElementById('btnLoad').onclick=()=>document.getElementById('loadInput').click();
+document.getElementById('loadInput').onchange=(e)=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const data=JSON.parse(r.result);
+      state.scaleFactor=data.scaleFactor;
+      state.height=data.height; state.wallWidth=data.wallWidth; state.wallColor=data.wallColor; state.wallReflect=data.wallReflect;
+      state.fillOpacity=data.fillOpacity!=null?data.fillOpacity:0.7;
+      state.fixtures=data.fixtures||[]; state.samples=data.samples||[]; state.walls=data.walls||[];
+      // 兼容旧项目：墙体补齐 type 字段（旧版闭合墙体时没存 type:'wall'）
+      state.walls.forEach(w=>{ if(!w.type) w.type='wall'; });
+      state.presets=data.presets||state.presets;
+      state.mainWallId=data.mainWallId||null;
+      if(data.library){ LIBRARY=data.library; }
+      if(data.libValues){ libValues=data.libValues; }
+      state.baseImageW=data.baseImageW||0; state.baseImageH=data.baseImageH||0;
+      if(data.baseImageDataURL){
+        const img=new Image();
+        img.onload=()=>{
+          state.baseImage=img; state.baseImageDataURL=data.baseImageDataURL;
+          fitImage(); syncFormFromState(); resizeCanvas();
+          document.getElementById('status').textContent='项目已打开：'+f.name;
+        };
+        img.src=data.baseImageDataURL;
+      } else {
+        syncFormFromState(); resizeCanvas();
+        document.getElementById('status').textContent='项目已打开（无底图）';
+      }
+    }catch(err){ alert('文件解析失败：'+err.message); }
+  };
+  r.readAsText(f);
+};
+
+/* ================= 灯具库导入/导出 ================= */
+document.getElementById('btnExportLib').onclick=()=>{
+  const data={library:LIBRARY, libValues:libValues};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='灯具库.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  document.getElementById('status').textContent='灯具库已导出';
+};
+document.getElementById('btnImportLib').onclick=()=>document.getElementById('libInput').click();
+document.getElementById('libInput').onchange=(e)=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const data=JSON.parse(r.result);
+      if(data.library){ LIBRARY=data.library; }
+      if(data.libValues){ libValues=data.libValues; }
+      else { libValues=buildLibValues(); }
+      renderFixtureParams();
+      document.getElementById('status').textContent='灯具库已导入';
+    }catch(err){ alert('灯具库文件解析失败：'+err.message); }
+  };
+  r.readAsText(f);
+};
+document.getElementById('btnResetLib').onclick=()=>{
+  if(!confirm('恢复默认灯具库？将丢弃当前灯具参数设置。'))return;
+  LIBRARY=JSON.parse(JSON.stringify(DEFAULT_LIBRARY));
+  libValues=buildLibValues();
+  renderFixtureParams();
+  document.getElementById('status').textContent='已恢复默认灯具库';
+};
+function syncFormFromState(){
+  document.getElementById('heightRange').value=state.height;
+  document.getElementById('heightVal').textContent=state.height+' m';
+  document.getElementById('wallWidthRange').value=state.wallWidth;
+  document.getElementById('wallReflect').value=state.wallReflect;
+  document.getElementById('fillOpacityRange').value=state.fillOpacity!=null?state.fillOpacity:0.7;
+  document.getElementById('fillOpacityVal').textContent=Math.round((state.fillOpacity!=null?state.fillOpacity:0.7)*100)+'%';
+  renderFixtureParams();
+  updateScaleReadout(); updateSpaceReadout(); updateProps();
+}
+
+/* ================= 交互 ================= */
+let lastMouse=null;
+cvs.overlay.addEventListener('mousedown',onDown);
+cvs.overlay.addEventListener('mousemove',onMove);
+cvs.overlay.addEventListener('mouseup',onUp);
+cvs.overlay.addEventListener('wheel',onWheel,{passive:false});
+cvs.overlay.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('keydown',e=>{ if(e.key==='Shift') state.shiftDown=true; });
+window.addEventListener('keyup',e=>{ if(e.key==='Shift') state.shiftDown=false; });
+
+function onDown(e){
+  const p={x:e.offsetX,y:e.offsetY}; lastMouse=p;
+  const w=s2w(p.x,p.y);
+
+  // 中键平移
+  if(e.button===1){ state.panning=true; return; }
+  if(e.button===2){ state.panning=true; return; }
+
+  if(state.calibrating){
+    state.calibratePts.push({x:w.x,y:w.y});
+    if(state.calibratePts.length===2){
+      const[a,b]=state.calibratePts;
+      document.getElementById('hint').textContent=`线段像素长度：${Math.hypot(a.x-b.x,a.y-b.y).toFixed(0)}px，请输入实际mm`;
+    }
+    render(); return;
+  }
+
+  if(document.getElementById('btnDrawWall').classList.contains('active') || state.currentWall.length>0){
+    let pt={x:w.x,y:w.y};
+    if(state.shiftDown && state.currentWall.length>0){
+      const last=state.currentWall[state.currentWall.length-1];
+      const dx=w.x-last.x, dy=w.y-last.y;
+      if(Math.abs(dx)>Math.abs(dy)) pt={x:w.x,y:last.y}; else pt={x:last.x,y:w.y};
+    }
+    state.currentWall.push(pt);
+    document.getElementById('hint').textContent=`墙拐点 ${state.currentWall.length} 个`;
+    render(); return;
+  }
+
+  if(state.activeType==='strip'){
+    state.drawing={type:'strip',x1:w.x,y1:w.y,x2:w.x,y2:w.y,id:uid()};
+    render(); return;
+  }
+
+  if(state.activeType==='sample'){
+    const s={id:uid(),type:'sample',x:w.x,y:w.y};
+    state.samples.push(s); computeSample(s);
+    state.activeType=null;
+    document.querySelectorAll('.fixture').forEach(x=>x.classList.remove('active'));
+    document.getElementById('hint').textContent='';
+    render(); return;
+  }
+
+  if(state.activeType){
+    const t=state.activeType;
+    const lv=libValues[t]||{};
+    const color=CT_COLOR[lv.colorTemp]||'#ffd28a';
+    const f={id:uid(),type:t,x:w.x,y:w.y};
+    if(t==='spot'){
+      f.beam=Number(lv.beam)||36;
+      f.power=Number(lv.power)||9;
+      f.efficacy=Number(lv.efficacy)||70;
+      f.color=color;
+      f.radius=BEAM_DIAM[f.beam]/2*(state.scaleFactor||100);
+    } else if(t==='strip'){
+      f.power=Number(lv.power)||10;
+      f.efficacy=Number(lv.efficacy)||70;
+      f.color=color;
+      f.beam=120;
+      f.washDepth=1.5;f.direction='normal';f.length=0;
+    } else if(t==='flood'){
+      f.power=Number(lv.power)||30;
+      f.efficacy=Number(lv.efficacy)||70;
+      f.color=color;
+      f.beam=120;
+    } else if(t==='grille'){
+      f.power=Number(lv.power)||30;
+      f.efficacy=Number(lv.efficacy)||70;
+      f.color=color;
+      f.beam=Number(lv.beam)||24;
+      f.radius=BEAM_DIAM[f.beam]/2*(state.scaleFactor||100);
+    }
+    state.fixtures.push(f);
+    state.selected=f; state.selection=[f];
+    state.activeType=null;
+    document.querySelectorAll('.fixture').forEach(x=>x.classList.remove('active'));
+    document.getElementById('hint').textContent='';
+    updateProps(); render(); return;
+  }
+
+  // 拾取对象
+  const hit=pickObject(p.x,p.y);
+  if(hit){
+    if(e.shiftKey){
+      // shift+点击 增删选中
+      const idx=state.selection.findIndex(o=>o.id===hit.obj.id);
+      if(idx>=0) state.selection.splice(idx,1);
+      else state.selection.push(hit.obj);
+      state.selected=hit.obj;
+    } else {
+      state.selected=hit.obj;
+      state.selection=[hit.obj];
+    }
+    state.dragging={objs:state.selection,dx:hit.obj.x-w.x,dy:hit.obj.y-w.y,started:false,moved:false};
+    state.highlightId=null;
+    updateProps(); render(); return;
+  }
+
+  // 空白：开始框选
+  state.marquee={x1:p.x,y1:p.y,x2:p.x,y2:p.y};
+  state.selection=[];
+  state.selected=null;
+  updateProps(); render();
+}
+
+function onMove(e){
+  const p={x:e.offsetX,y:e.offsetY};
+  if(state.panning){
+    state.offsetX+=p.x-lastMouse.x; state.offsetY+=p.y-lastMouse.y; lastMouse=p; render(); return;
+  }
+  const w=s2w(p.x,p.y);
+
+  if(state.drawing){
+    state.drawing.x2=w.x; state.drawing.y2=w.y;
+    const lenM=Math.hypot(state.drawing.x2-state.drawing.x1,state.drawing.y2-state.drawing.y1)/(state.scaleFactor||100);
+    const lvPower=(libValues['strip']&&libValues['strip'].power)||10;
+    document.getElementById('hint').textContent=`灯带长度：${lenM.toFixed(2)} m（约 ${(lenM*lvPower).toFixed(0)} W）`;
+    render(); return;
+  }
+
+  if(state.dragging){
+    const dx=w.x-(state.dragging.objs[0].x-state.dragging.dx);
+    // 计算移动量
+    const worldStart=s2w(lastMouse.x,lastMouse.y);
+    const moveX=w.x-worldStart.x, moveY=w.y-worldStart.y;
+    state.dragging.objs.forEach(o=>{
+      if(o.type!=='wall'){ o.x+=moveX; o.y+=moveY; }
+      if(o.type==='sample') computeSample(o);
+    });
+    lastMouse=p;
+    state.dragging.moved=true;
+    updateProps(); render(); return;
+  }
+
+  if(state.marquee){
+    state.marquee.x2=p.x; state.marquee.y2=p.y;
+    render(); return;
+  }
+}
+
+function onUp(e){
+  if(state.panning){state.panning=false;return;}
+  if(state.drawing){
+    const d=state.drawing;
+    if(Math.hypot(d.x2-d.x1,d.y2-d.y1)>5){
+      const lenM=Math.hypot(d.x2-d.x1,d.y2-d.y1)/(state.scaleFactor||100);
+      const lv=libValues['strip']||{};
+      const color=CT_COLOR[lv.colorTemp]||'#ffd28a';
+      const f={...d,power:Number(lv.power)||10,efficacy:Number(lv.efficacy)||70,color:color,beam:120,washDepth:1.5,direction:'normal',mountType:'recess',length:lenM};
+      state.fixtures.push(f);
+      state.selected=f; state.selection=[f];
+      updateProps();
+      document.getElementById('hint').textContent=`灯带已放置，长度 ${lenM.toFixed(2)} m`;
+    }
+    state.drawing=null; render(); return;
+  }
+  if(state.dragging){
+    state.dragging=null; render(); return;
+  }
+  if(state.marquee){
+    const m=state.marquee;
+    const minX=Math.min(m.x1,m.x2),maxX=Math.max(m.x1,m.x2);
+    const minY=Math.min(m.y1,m.y2),maxY=Math.max(m.y1,m.y2);
+    state.selection=[];
+    const all=[...state.fixtures,...state.samples,...state.walls];
+    for(const obj of all){
+      const isWall = obj.type==='wall' || (obj.pts && !obj.x && !obj.x1);
+      if(!selectableType(isWall?'wall':obj.type)) continue;
+      const objPt = isWall ? polygonCenter(obj.pts) : {x:obj.x,y:obj.y};
+      const s=w2s(objPt.x,objPt.y);
+      if(s.x>=minX&&s.x<=maxX&&s.y>=minY&&s.y<=maxY) state.selection.push(obj);
+    }
+    state.selected=state.selection[0]||null;
+    state.marquee=null;
+    updateProps(); render(); return;
+  }
+}
+
+function polygonCenter(pts){
+  let cx=0,cy=0;
+  pts.forEach(p=>{cx+=p.x;cy+=p.y;});
+  return {x:cx/pts.length,y:cy/pts.length};
+}
+
+function onWheel(e){
+  e.preventDefault();
+  const factor=e.deltaY<0?1.1:1/1.1;
+  const p={x:e.offsetX,y:e.offsetY};
+  const w=s2w(p.x,p.y);
+  state.scale*=factor;
+  state.offsetX=p.x-w.x*state.scale;
+  state.offsetY=p.y-w.y*state.scale;
+  render();
+}
+
+/* ================= 拾取 ================= */
+// 判断对象在当前菜单下是否可选中
+function isWallType(t){ return t==='wall'; }
+function selectableType(t){
+  if(state.menu==='building'){
+    // 建筑菜单：默认只选墙体，开关打开才可选灯具
+    if(t==='wall') return true;
+    if(state.selectLightsInBuilding) return t==='spot'||t==='strip'||t==='flood'||t==='grille'||t==='sample';
+    return false;
+  }
+  if(state.menu==='lighting'){
+    // 灯具菜单：只选灯具和采样点，不选墙体
+    return t==='spot'||t==='strip'||t==='flood'||t==='grille'||t==='sample';
+  }
+  // 图纸/照度分析：都可选
+  return true;
+}
+function pickObject(sx,sy){
+  const w=s2w(sx,sy);
+  const all=[...state.fixtures,...state.samples,...state.walls].reverse();
+  for(const obj of all){
+    const isWall = obj.type==='wall' || (obj.pts && !obj.x && !obj.x1);
+    if(!selectableType(isWall?'wall':obj.type)) continue;
+    if(isWall){
+      if(distToPolygon(w.x,w.y,obj.pts)<8/state.scale) return {obj};
+      continue;
+    }
+    if(Math.hypot(obj.x-w.x,obj.y-w.y)<=hitRadius(obj)) return {obj};
+  }
+  for(const f of state.fixtures){
+    if(f.type==='strip'&&selectableType('strip')&&distToSegment(w.x,w.y,f.x1,f.y1,f.x2,f.y2)<8/state.scale) return {obj:f};
+  }
+  return null;
+}
+function hitRadius(obj){
+  if(obj.type==='spot')return Math.max((0.075/2)*(state.scaleFactor||100), 6/state.scale); // 实际射灯大小
+  if(obj.type==='flood')return 40/state.scale;
+  if(obj.type==='grille')return 40/state.scale;
+  if(obj.type==='sample')return 14/state.scale;
+  return 20/state.scale;
+}
+function distToSegment(px,py,x1,y1,x2,y2){
+  const dx=x2-x1,dy=y2-y1,len2=dx*dx+dy*dy;
+  let t=len2===0?0:((px-x1)*dx+(py-y1)*dy)/len2;
+  t=Math.max(0,Math.min(1,t));
+  return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
+}
+function distToPolygon(px,py,pts){
+  let min=Infinity;
+  for(let i=0;i<pts.length;i++){const j=(i+1)%pts.length;const d=distToSegment(px,py,pts[i].x,pts[i].y,pts[j].x,pts[j].y);if(d<min)min=d;}
+  return min;
+}
+
+/* ================= 渲染 ================= */
+function render(){
+  ctx.base.clearRect(0,0,cvs.base.width,cvs.base.height);
+  ctx.wall.clearRect(0,0,cvs.wall.width,cvs.wall.height);
+  ctx.light.clearRect(0,0,cvs.light.width,cvs.light.height);
+  ctx.overlay.clearRect(0,0,cvs.overlay.width,cvs.overlay.height);
+
+  if(state.baseImage){
+    ctx.base.save();
+    ctx.base.translate(state.offsetX,state.offsetY);
+    ctx.base.scale(state.scale,state.scale);
+    ctx.base.drawImage(state.baseImage,0,0,state.baseImageW,state.baseImageH);
+    ctx.base.restore();
+  }
+
+  // 墙体
+  for(const w of state.walls) drawWallPolygon(w);
+  if(state.currentWall.length>0) drawWallPolygon({pts:state.currentWall,current:true});
+
+  // 灯带光斑
+  for(const f of state.fixtures) if(f.type==='strip') drawStripGlow(f);
+  // 射灯光斑 + 格栅灯光斑（24°）
+  for(const f of state.fixtures){ if(f.type==='spot') drawSpotGlow(f); if(f.type==='grille') drawGrilleGlow(f); }
+  // 泛光/格栅本体
+  for(const f of state.fixtures){ if(f.type==='flood') drawFlood(f); if(f.type==='grille') drawFlood(f); }
+  // 灯带/射灯本体
+  for(const f of state.fixtures){ if(f.type==='strip') drawStripBody(f); if(f.type==='spot') drawSpotBody(f); }
+  // 采样点
+  for(const s of state.samples) drawSample(s);
+  // 校准点
+  if(state.calibrating) drawCalibratePts();
+  // 正在画的灯带
+  if(state.drawing) drawStripPreview(state.drawing);
+
+  // 画墙辅助线（中轴）
+  if(state.currentWall.length>0) drawAxisGuide();
+
+  // 高亮 & 选中
+  drawHighlights();
+
+  // 框选矩形
+  if(state.marquee){
+    const m=state.marquee;
+    ctx.overlay.save();
+    ctx.overlay.strokeStyle='var(--accent2)';
+    ctx.overlay.fillStyle='rgba(56,189,248,0.08)';
+    ctx.overlay.lineWidth=1;
+    ctx.overlay.setLineDash([4,4]);
+    ctx.overlay.fillRect(Math.min(m.x1,m.x2),Math.min(m.y1,m.y2),Math.abs(m.x2-m.x1),Math.abs(m.y2-m.y1));
+    ctx.overlay.strokeRect(Math.min(m.x1,m.x2),Math.min(m.y1,m.y2),Math.abs(m.x2-m.x1),Math.abs(m.y2-m.y1));
+    ctx.overlay.setLineDash([]);
+    ctx.overlay.restore();
+  }
+}
+
+function drawWallPolygon(w){
+  ctx.wall.save();
+  // 已闭合墙体：淡填充 + 虚线边
+  if(!w.current && w.pts.length>=3){
+    // 填充内部（淡灰色，透明度可调）
+    const isMain = state.mainWallId===w.id;
+    const alpha = state.fillOpacity!=null ? state.fillOpacity : 0.7;
+    ctx.wall.fillStyle = isMain ? `rgba(107,114,128,${alpha})` : `rgba(154,160,174,${alpha})`;
+    ctx.wall.beginPath();
+    const f0=w2s(w.pts[0].x,w.pts[0].y);
+    ctx.wall.moveTo(f0.x,f0.y);
+    for(let i=1;i<w.pts.length;i++){const p=w2s(w.pts[i].x,w.pts[i].y);ctx.wall.lineTo(p.x,p.y);}
+    ctx.wall.closePath();
+    ctx.wall.fill();
+    // 虚线边
+    ctx.wall.strokeStyle = isMain ? '#38bdf8' : state.wallColor;
+    ctx.wall.lineWidth = isMain ? 2.5 : state.wallWidth;
+    ctx.wall.lineJoin='round';ctx.wall.lineCap='round';
+    ctx.wall.setLineDash([6,5]);
+    ctx.wall.beginPath();
+    const p0=w2s(w.pts[0].x,w.pts[0].y);
+    ctx.wall.moveTo(p0.x,p0.y);
+    for(let i=1;i<w.pts.length;i++){const p=w2s(w.pts[i].x,w.pts[i].y);ctx.wall.lineTo(p.x,p.y);}
+    ctx.wall.closePath();
+    ctx.wall.stroke();
+    ctx.wall.setLineDash([]);
+    // 面积标签
+    const c=polygonCenter(w.pts);
+    const cs=w2s(c.x,c.y);
+    const area=polygonArea(w.pts)/Math.pow(state.scaleFactor||100,2);
+    ctx.wall.fillStyle='#fff';
+    ctx.wall.font='12px sans-serif';
+    ctx.wall.textAlign='center';
+    ctx.wall.fillText((w.name||'')+' '+(area.toFixed(1))+'m²', cs.x, cs.y);
+  } else {
+    // 正在画的墙：实线
+    ctx.wall.strokeStyle=state.wallColor;
+    ctx.wall.lineWidth=state.wallWidth;
+    ctx.wall.lineJoin='round';ctx.wall.lineCap='round';
+    ctx.wall.beginPath();
+    const p0=w2s(w.pts[0].x,w.pts[0].y);
+    ctx.wall.moveTo(p0.x,p0.y);
+    for(let i=1;i<w.pts.length;i++){const p=w2s(w.pts[i].x,w.pts[i].y);ctx.wall.lineTo(p.x,p.y);}
+    ctx.wall.stroke();
+  }
+  ctx.wall.restore();
+}
+
+function drawSpotGlow(f){
+  const s=w2s(f.x,f.y);
+  const r=(f.radius||1)*state.scale;
+  const g=ctx.light.createRadialGradient(s.x,s.y,r*0.05,s.x,s.y,r);
+  const col=hexToRgb(f.color);
+  g.addColorStop(0,`rgba(${col.r},${col.g},${col.b},0.8)`);
+  g.addColorStop(0.4,`rgba(${col.r},${col.g},${col.b},0.42)`);
+  g.addColorStop(0.75,`rgba(${col.r},${col.g},${col.b},0.14)`);
+  g.addColorStop(1,`rgba(${col.r},${col.g},${col.b},0)`);
+  ctx.light.save();ctx.light.fillStyle=g;
+  ctx.light.beginPath();ctx.light.arc(s.x,s.y,r,0,Math.PI*2);ctx.light.fill();
+  ctx.light.restore();
+}
+function drawGrilleGlow(f){
+  // 格栅灯用24°光斑
+  const s=w2s(f.x,f.y);
+  const r=(f.radius||1)*state.scale;
+  const g=ctx.light.createRadialGradient(s.x,s.y,r*0.05,s.x,s.y,r);
+  const col=hexToRgb(f.color);
+  g.addColorStop(0,`rgba(${col.r},${col.g},${col.b},0.75)`);
+  g.addColorStop(0.4,`rgba(${col.r},${col.g},${col.b},0.4)`);
+  g.addColorStop(0.75,`rgba(${col.r},${col.g},${col.b},0.13)`);
+  g.addColorStop(1,`rgba(${col.r},${col.g},${col.b},0)`);
+  ctx.light.save();ctx.light.fillStyle=g;
+  ctx.light.beginPath();ctx.light.arc(s.x,s.y,r,0,Math.PI*2);ctx.light.fill();
+  ctx.light.restore();
+}
+function drawSpotBody(f){
+  // 只留中心点，无外圈
+  const s=w2s(f.x,f.y);
+  ctx.overlay.save();
+  ctx.overlay.fillStyle=f.color;
+  ctx.overlay.beginPath();ctx.overlay.arc(s.x,s.y,3,0,Math.PI*2);ctx.overlay.fill();
+  ctx.overlay.fillStyle='#fff';ctx.overlay.font='11px sans-serif';ctx.overlay.textAlign='center';
+  ctx.overlay.fillText(f.beam+'°',s.x,s.y+14);
+  ctx.overlay.restore();
+}
+
+function stripDirection(f){
+  const dx=f.x2-f.x1,dy=f.y2-f.y1,len=Math.hypot(dx,dy)||1;
+  const nx=-dy/len,ny=dx/len;
+  if(f.direction==='flip')return{nx:-nx,ny:-ny};
+  return{nx,ny};
+}
+function drawStripGlow(f){
+  const depth=f.washDepth*(state.scaleFactor||100)*state.scale;
+  const p1=w2s(f.x1,f.y1),p2=w2s(f.x2,f.y2);
+  const col=hexToRgb(f.color);
+  // 双向模式：两侧都发光
+  const dirs = f.direction==='both' ? [stripDirection(f),{nx:-stripDirection(f).nx,ny:-stripDirection(f).ny}] : [stripDirection(f)];
+  ctx.light.save();ctx.light.globalCompositeOperation='lighter';
+  const steps=24;
+  for(const dir of dirs){
+    for(let i=0;i<steps;i++){
+      const t=i/steps;
+      const alpha=0.6*Math.pow(1-t,2.2);
+      if(alpha<0.01)continue;
+      ctx.light.fillStyle=`rgba(${col.r},${col.g},${col.b},${alpha})`;
+      ctx.light.beginPath();
+      ctx.light.moveTo(p1.x+dir.nx*depth*t,p1.y+dir.ny*depth*t);
+      ctx.light.lineTo(p2.x+dir.nx*depth*t,p2.y+dir.ny*depth*t);
+      ctx.light.lineTo(p2.x+dir.nx*depth*(t+1/steps),p2.y+dir.ny*depth*(t+1/steps));
+      ctx.light.lineTo(p1.x+dir.nx*depth*(t+1/steps),p1.y+dir.ny*depth*(t+1/steps));
+      ctx.light.closePath();ctx.light.fill();
+    }
+  }
+  ctx.light.restore();
+}
+function drawStripBody(f){
+  // 只画灯带线段，无方向箭头
+  const p1=w2s(f.x1,f.y1),p2=w2s(f.x2,f.y2);
+  ctx.overlay.save();
+  ctx.overlay.strokeStyle=f.color;ctx.overlay.lineWidth=3;ctx.overlay.lineCap='round';
+  ctx.overlay.beginPath();ctx.overlay.moveTo(p1.x,p1.y);ctx.overlay.lineTo(p2.x,p2.y);ctx.overlay.stroke();
+  ctx.overlay.restore();
+}
+function drawStripPreview(d){
+  const p1=w2s(d.x1,d.y1),p2=w2s(d.x2,d.y2);
+  ctx.overlay.save();
+  ctx.overlay.strokeStyle='#38bdf8';ctx.overlay.lineWidth=2;ctx.overlay.setLineDash([5,5]);
+  ctx.overlay.beginPath();ctx.overlay.moveTo(p1.x,p1.y);ctx.overlay.lineTo(p2.x,p2.y);ctx.overlay.stroke();
+  ctx.overlay.setLineDash([]);ctx.overlay.restore();
+}
+
+function drawFlood(f){
+  // 泛光灯和格栅灯都用300×25mm长条
+  const s=w2s(f.x,f.y);
+  const w=0.3*(state.scaleFactor||100)*state.scale;
+  const h=0.025*(state.scaleFactor||100)*state.scale;
+  ctx.overlay.save();
+  ctx.overlay.strokeStyle=f.color;ctx.overlay.lineWidth=1.5;
+  ctx.overlay.fillStyle=hexToRgbaStr(f.color,0.15);
+  ctx.overlay.beginPath();ctx.overlay.rect(s.x-w/2,s.y-h/2,w,h);ctx.overlay.fill();ctx.overlay.stroke();
+  ctx.overlay.fillStyle=hexToRgbaStr(f.color,0.5);
+  const gap=0.035*(state.scaleFactor||100)*state.scale;
+  for(let x=s.x-w/2+gap/2;x<s.x+w/2;x+=gap){
+    ctx.overlay.beginPath();ctx.overlay.arc(x,s.y,2,0,Math.PI*2);ctx.overlay.fill();
+  }
+  ctx.overlay.restore();
+}
+
+function drawSample(s){
+  const p=w2s(s.x,s.y);
+  ctx.overlay.save();
+  ctx.overlay.fillStyle='#22c55e';
+  ctx.overlay.beginPath();
+  ctx.overlay.moveTo(p.x,p.y-10);ctx.overlay.lineTo(p.x+8,p.y);ctx.overlay.lineTo(p.x,p.y+10);ctx.overlay.lineTo(p.x-8,p.y);
+  ctx.overlay.closePath();ctx.overlay.fill();
+  ctx.overlay.fillStyle='#fff';ctx.overlay.font='bold 12px sans-serif';ctx.overlay.textAlign='left';
+  ctx.overlay.fillText(Math.round(s.lux)+' lx',p.x+12,p.y+4);
+  ctx.overlay.restore();
+}
+function drawCalibratePts(){
+  ctx.overlay.save();
+  for(const p of state.calibratePts){
+    const s=w2s(p.x,p.y);
+    ctx.overlay.fillStyle='#38bdf8';
+    ctx.overlay.beginPath();ctx.overlay.arc(s.x,s.y,5,0,Math.PI*2);ctx.overlay.fill();
+  }
+  if(state.calibratePts.length===2){
+    const a=w2s(state.calibratePts[0].x,state.calibratePts[0].y);
+    const b=w2s(state.calibratePts[1].x,state.calibratePts[1].y);
+    ctx.overlay.strokeStyle='#38bdf8';ctx.overlay.lineWidth=2;
+    ctx.overlay.beginPath();ctx.overlay.moveTo(a.x,a.y);ctx.overlay.lineTo(b.x,b.y);ctx.overlay.stroke();
+  }
+  ctx.overlay.restore();
+}
+
+function drawAxisGuide(){
+  if(state.currentWall.length===0) return;
+  const last=state.currentWall[state.currentWall.length-1];
+  const p=w2s(last.x,last.y);
+  ctx.overlay.save();
+  ctx.overlay.strokeStyle='rgba(255,255,255,0.25)';
+  ctx.overlay.lineWidth=1;
+  ctx.overlay.setLineDash([6,6]);
+  // 水平线
+  ctx.overlay.beginPath();ctx.overlay.moveTo(0,p.y);ctx.overlay.lineTo(cvs.overlay.width,p.y);ctx.overlay.stroke();
+  // 垂直线
+  ctx.overlay.beginPath();ctx.overlay.moveTo(p.x,0);ctx.overlay.lineTo(p.x,cvs.overlay.height);ctx.overlay.stroke();
+  ctx.overlay.setLineDash([]);
+  ctx.overlay.restore();
+}
+
+function drawHighlights(){
+  // 选中对象高亮边框
+  const set=new Set(state.selection.map(o=>o.id));
+  const all=[...state.fixtures,...state.samples,...state.walls];
+  for(const obj of all){
+    if(!set.has(obj.id)) continue;
+    ctx.overlay.save();
+    ctx.overlay.strokeStyle='var(--accent)';
+    ctx.overlay.lineWidth=2;
+    if(obj.type==='wall' || (obj.pts && !obj.x && !obj.x1)){
+      ctx.overlay.beginPath();
+      const p0=w2s(obj.pts[0].x,obj.pts[0].y);
+      ctx.overlay.moveTo(p0.x,p0.y);
+      for(let i=1;i<obj.pts.length;i++){const p=w2s(obj.pts[i].x,obj.pts[i].y);ctx.overlay.lineTo(p.x,p.y);}
+      ctx.overlay.closePath();ctx.overlay.stroke();
+    } else if(obj.type==='strip'){
+      const p1=w2s(obj.x1,obj.y1),p2=w2s(obj.x2,obj.y2);
+      ctx.overlay.setLineDash([4,4]);
+      ctx.overlay.beginPath();ctx.overlay.moveTo(p1.x,p1.y);ctx.overlay.lineTo(p2.x,p2.y);ctx.overlay.stroke();
+      ctx.overlay.setLineDash([]);
+    } else {
+      // 选中高亮圈：灯具用实际尺寸大小
+      const r=selectRadius(obj);
+      const s=w2s(obj.x,obj.y);
+      ctx.overlay.beginPath();ctx.overlay.arc(s.x,s.y,r,0,Math.PI*2);ctx.overlay.stroke();
+    }
+    ctx.overlay.restore();
+  }
+  // 列表高亮对象（更粗边框）
+  if(state.highlightId){
+    const obj=all.find(o=>o.id===state.highlightId);
+    if(obj){
+      ctx.overlay.save();
+      ctx.overlay.strokeStyle='var(--accent2)';
+      ctx.overlay.lineWidth=3;
+      if(obj.type==='wall' || (obj.pts && !obj.x && !obj.x1)){
+        ctx.overlay.beginPath();
+        const p0=w2s(obj.pts[0].x,obj.pts[0].y);
+        ctx.overlay.moveTo(p0.x,p0.y);
+        for(let i=1;i<obj.pts.length;i++){const p=w2s(obj.pts[i].x,obj.pts[i].y);ctx.overlay.lineTo(p.x,p.y);}
+        ctx.overlay.closePath();ctx.overlay.stroke();
+      } else if(obj.type==='strip'){
+        const p1=w2s(obj.x1,obj.y1),p2=w2s(obj.x2,obj.y2);
+        ctx.overlay.beginPath();ctx.overlay.moveTo(p1.x,p1.y);ctx.overlay.lineTo(p2.x,p2.y);ctx.overlay.stroke();
+      } else {
+        const s=w2s(obj.x,obj.y);
+        ctx.overlay.beginPath();ctx.overlay.arc(s.x,s.y,selectRadius(obj)+3,0,Math.PI*2);ctx.overlay.stroke();
+      }
+      ctx.overlay.restore();
+    }
+  }
+}
+// 选中高亮圈半径：灯具用实际尺寸，避免过大
+function selectRadius(obj){
+  if(obj.type==='spot') return (0.075/2)*(state.scaleFactor||100)*state.scale; // Φ75mm
+  if(obj.type==='grille'||obj.type==='flood') return 0.15*(state.scaleFactor||100)*state.scale; // 300mm长条
+  if(obj.type==='sample') return 14;
+  return 10;
+}
+
+/* ================= 照度计算 ================= */
+function computeSample(s){
+  let total=0;
+  _activeSample=s;
+  for(const f of state.fixtures) total+=lightAt(f,s.x,s.y);
+  _activeSample=null;
+  s.lux=total;
+}
+// 取样点高度（默认0.7m工作面），灯具在天花板(state.height)
+function sampleHeight(s){ return (s&&s.sampleHeight!=null) ? s.sampleHeight : 0.7; }
+function lightAt(f,px,py){
+  const lumen=(f.power||0)*(f.efficacy||70);
+  const sf=state.scaleFactor||100;
+  // 光源到取样平面的垂直距离 = 层高 - 取样高度
+  const hs = Math.max(state.height - sampleHeight(_activeSample), 0.01);
+  if(f.type==='spot'||f.type==='grille'){
+    const d=Math.hypot(px-f.x,py-f.y)/sf;
+    const r=Math.sqrt(d*d+hs*hs);
+    if(r<0.1)return lumen*0.5;
+    const cos=hs/r;
+    // 中心光强近似：I0 ≈ Φ/(π·(D/2)²)，乘以光束角集中因子
+    const bf=f.beam===24?1.5:f.beam===36?0.95:0.5;
+    const I0=lumen*bf/(Math.PI*Math.pow(BEAM_DIAM[f.beam]/2,2));
+    // 加入维护系数0.8，修正过亮
+    return I0*Math.pow(cos,3)/(r*r)*0.7;
+  }
+  if(f.type==='strip'){
+    const t=closestPoint(px,py,f.x1,f.y1,f.x2,f.y2);
+    const d=Math.hypot(px-t.x,py-t.y)/sf;
+    const r=Math.sqrt(d*d+hs*hs);
+    if(r<0.1)return lumen*0.3;
+    const len=f.length||(Math.hypot(f.x2-f.x1,f.y2-f.y1)/sf);
+    const perMeter=lumen/Math.max(len,0.5);
+    const cos=hs/r;
+    const mountF=(STRIP_MOUNT[f.mountType]||STRIP_MOUNT.recess).factor; // 安装方式光效损失
+    return perMeter*cos*cos/r*0.35*mountF;
+  }
+  if(f.type==='flood'){
+    const d=Math.hypot(px-f.x,py-f.y)/sf;
+    const r=Math.sqrt(d*d+hs*hs);
+    if(r<0.1)return lumen*0.3;
+    const cos=hs/r;
+    return lumen*Math.pow(cos,3)/(r*r)*0.5;
+  }
+  return 0;
+}
+// 当前正在计算的取样点（computeSample 调用时设置）
+let _activeSample=null;
+function activeSampleFor(){ return _activeSample; }
+function closestPoint(px,py,x1,y1,x2,y2){
+  const dx=x2-x1,dy=y2-y1,len2=dx*dx+dy*dy;
+  let t=len2===0?0:((px-x1)*dx+(py-y1)*dy)/len2;
+  t=Math.max(0,Math.min(1,t));
+  return{x:x1+t*dx,y:y1+t*dy};
+}
+
+/* ================= 照度分析 ================= */
+function pointInPolygon(px,py,pts){
+  let inside=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    const xi=pts[i].x,yi=pts[i].y,xj=pts[j].x,yj=pts[j].y;
+    const intersect=((yi>py)!==(yj>py))&&(px<(xj-xi)*(py-yi)/(yj-yi)+xi);
+    if(intersect) inside=!inside;
+  }
+  return inside;
+}
+function analyze(){
+  const el=document.getElementById('analysisReadout');
+  if(state.walls.length===0){el.textContent='请先画封闭空间。';return;}
+  if(state.fixtures.length===0){el.textContent='请先布置灯具。';return;}
+
+  const CU=0.3+state.wallReflect*0.4;
+  const MF=0.75;
+  const nameMap={spot:'射灯',strip:'灯带',flood:'泛光灯',grille:'格栅灯'};
+
+  // 灯具功率/流明
+  function wattOf(f){ if(f.type==='strip') return f.length*f.power; return f.power; }
+  function lumenOf(f){
+    let lumen=wattOf(f)*f.efficacy;
+    // 灯带按安装方式打光效折扣（光效损失）
+    if(f.type==='strip'){ const m=STRIP_MOUNT[f.mountType]||STRIP_MOUNT.recess; lumen*=m.factor; }
+    return lumen;
+  }
+
+  let html='';
+
+  // ===== 整体概览 =====
+  let totalWatt=0,totalLumen=0;
+  const typesAll={};
+  for(const f of state.fixtures){
+    const w=wattOf(f), l=lumenOf(f);
+    totalWatt+=w; totalLumen+=l;
+    if(!typesAll[f.type])typesAll[f.type]={count:0,watt:0,lumen:0};
+    typesAll[f.type].count++;typesAll[f.type].watt+=w;typesAll[f.type].lumen+=l;
+  }
+  html+=`<b>一、整体概览（全部灯具）</b><br>`;
+  html+=`总功率：<b>${totalWatt.toFixed(1)} W</b> · 总光通量：<b>${totalLumen.toFixed(0)} lm</b><br>`;
+  for(const t in typesAll){
+    const d=typesAll[t];
+    html+=`&nbsp;&nbsp;${nameMap[t]||t}：${d.count}个 · ${d.watt.toFixed(1)}W<br>`;
+  }
+
+  // ===== 主空间分析 =====
+  const mainWall=state.mainWallId ? state.walls.find(w=>w.id===state.mainWallId) : null;
+  if(mainWall){
+    const area=polygonArea(mainWall.pts)/Math.pow(state.scaleFactor||100,2);
+    // 空间内灯具
+    const inside=state.fixtures.filter(f=>{
+      const pt = f.type==='strip' ? {x:(f.x1+f.x2)/2,y:(f.y1+f.y2)/2} : {x:f.x,y:f.y};
+      return pointInPolygon(pt.x,pt.y,mainWall.pts);
+    });
+    let inWatt=0,inLumen=0;
+    const inTypes={};
+    for(const f of inside){
+      const w=wattOf(f),l=lumenOf(f);
+      inWatt+=w;inLumen+=l;
+      if(!inTypes[f.type])inTypes[f.type]={count:0,watt:0,lumen:0};
+      inTypes[f.type].count++;inTypes[f.type].watt+=w;inTypes[f.type].lumen+=l;
+    }
+    const avgLux=inLumen*CU*MF/Math.max(area,0.01);
+    html+=`<br><b>二、主空间分析（${mainWall.name||'未命名'}）</b><br>`;
+    html+=`面积：${area.toFixed(2)} m² · 容积：${(area*state.height).toFixed(2)} m³<br>`;
+    html+=`空间内灯具：${inside.length}个 · 总功率：<b>${inWatt.toFixed(1)} W</b> · 总光通量：<b>${inLumen.toFixed(0)} lm</b><br>`;
+    html+=`平均照度：<b style="color:var(--accent);font-size:16px;">${avgLux.toFixed(0)} lx</b>（CU=${CU.toFixed(2)}, MF=${MF}）<br>`;
+    if(Object.keys(inTypes).length>0){
+      html+=`分类型：`;
+      for(const t in inTypes){const d=inTypes[t];html+=`${nameMap[t]||t} ${d.count}个(${d.watt.toFixed(1)}W) · `;}
+      html=html.slice(0,-3)+'<br>';
+    }
+  } else {
+    html+=`<br><b>二、主空间分析</b><br>`;
+    html+=`<span style="color:var(--muted)">尚未指定主空间。请在"建筑"菜单点选一个封闭空间作为主空间。</span><br>`;
+  }
+
+  el.innerHTML=html;
+}
+document.getElementById('btnAnalyze').onclick=analyze;
+
+/* ================= 灯具明细清单 ================= */
+function showFixtureList(){
+  if(state.fixtures.length===0){ alert('暂无灯具'); return; }
+  const nameMap={spot:'射灯',strip:'灯带',flood:'泛光灯',grille:'格栅灯'};
+  const ctMap={}; for(const[k,c] of Object.entries(CT_COLOR)) ctMap[c]=k+'K';
+  let rows='';
+  state.fixtures.forEach((f,i)=>{
+    const nm=nameMap[f.type]||f.type;
+    let params='';
+    if(f.type==='spot') params=`${f.beam}° · ${f.power}W · ${f.efficacy}lm/W · ${ctMap[f.color]||f.color}`;
+    else if(f.type==='strip') params=`${(f.length||0).toFixed(2)}m · ${f.power}W/m · ${f.efficacy}lm/W · ${f.direction==='both'?'双向':f.direction==='flip'?'反向':'正向'} · ${(STRIP_MOUNT[f.mountType]||STRIP_MOUNT.recess).label} · ${ctMap[f.color]||f.color}`;
+    else params=`${f.power}W · ${f.efficacy}lm/W · ${ctMap[f.color]||f.color}`;
+    rows+=`<tr><td>${i+1}</td><td>${nm}</td><td>${params}</td></tr>`;
+  });
+  const html=`<div style="padding:8px;"><table style="width:100%;border-collapse:collapse;font-size:12px;">
+  <thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:6px;">#</th><th style="text-align:left;padding:6px;">类型</th><th style="text-align:left;padding:6px;">参数</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <p style="font-size:11px;color:var(--muted);margin-top:8px;">共 ${state.fixtures.length} 盏灯具</p></div>`;
+  document.getElementById('analysisReadout').innerHTML=html;
+}
+document.getElementById('btnFixtureList').onclick=showFixtureList;
+
+/* ================= 属性面板 ================= */
+function updateProps(){
+  const empty=document.getElementById('propEmpty');
+  const content=document.getElementById('propContent');
+  if(state.selection.length===0){
+    empty.style.display='block'; content.style.display='none'; return;
+  }
+  empty.style.display='none'; content.style.display='block';
+
+  const nameMap={spot:'射灯',strip:'灯带',flood:'泛光灯',grille:'格栅灯',sample:'采样点',wall:'墙体'};
+  let html=`<div class="prop-row"><label>已选 <b>${state.selection.length}</b> 项</label><ul class="sel-list">`;
+  state.selection.forEach(o=>{
+    const col = o.color || state.wallColor || '#888';
+    const isWall = o.type==='wall' || (o.pts && !o.x && !o.x1);
+    const nm = nameMap[o.type]||o.type;
+    const sub = o.type==='strip' ? `${(o.length||0).toFixed(2)}m` : isWall ? (o.name||'未命名') : (o.power+'W');
+    const isHl = state.highlightId===o.id;
+    html+=`<li class="${isHl?'hl':''}" data-id="${o.id}"><span><span class="dot" style="background:${col}"></span>${nm} ${sub}</span></li>`;
+  });
+  html+=`</ul></div>`;
+
+  // ===== 批量编辑：按"共有属性"智能分组 =====
+  const lights=state.selection.filter(o=>o.type==='spot'||o.type==='strip'||o.type==='flood'||o.type==='grille');
+  if(lights.length>0){
+    // 统计类型
+    const types=new Set(lights.map(o=>o.type));
+    const allSpot = types.size===1 && lights[0].type==='spot';
+    const allStrip = types.size===1 && lights[0].type==='strip';
+    const allFloodGrille = types.size===1 && (lights[0].type==='flood'||lights[0].type==='grille');
+
+    html+=`<div class="readout" style="margin-top:4px;">批量编辑 ${lights.length} 个灯具</div>`;
+
+    // 色温：所有灯具共有
+    html+=`<div class="prop-row"><label>色温（统一）</label><div class="seg">`;
+    for(const[k,c] of Object.entries(CT_COLOR)){
+      html+=`<button data-batchcolor="${c}">${k}K</button>`;
+    }
+    html+=`</div></div>`;
+
+    // 光束角：仅射灯共有
+    if(allSpot){
+      html+=`<div class="prop-row"><label>光束角（统一）</label><div class="seg">`;
+      for(const b of ['24','36','50']){
+        html+=`<button data-batchbeam="${b}">${b}°</button>`;
+      }
+      html+=`</div></div>`;
+    }
+
+    // 功率：同类型共有（射灯/泛光/格栅统一功率W；灯带是W/m）
+    if(allSpot){
+      html+=rangeRow('功率 W（统一）','power',lights[0].power,1,30,1,true);
+      html+=rangeRow('光效 lm/W（统一）','efficacy',lights[0].efficacy,30,150,1,true);
+    } else if(allStrip){
+      html+=rangeRow('功率 W/m（统一）','power',lights[0].power,1,30,1,true);
+      html+=rangeRow('光效 lm/W（统一）','efficacy',lights[0].efficacy,30,150,1,true);
+    } else if(allFloodGrille){
+      html+=rangeRow('功率 W（统一）','power',lights[0].power,1,100,1,true);
+      html+=rangeRow('光效 lm/W（统一）','efficacy',lights[0].efficacy,30,150,1,true);
+    }
+    // 混合选择（不同类型）：只有色温可批量改
+  }
+
+  // ===== 单选详细编辑 =====
+  if(state.selection.length===1){
+    const f=state.selection[0];
+    if(f.type==='spot'){
+      html+=segRow('光束角','beam',String(f.beam),[['24','24°'],['36','36°'],['50','50°']]);
+      html+=rangeRow('功率(W)','power',f.power,1,30,1);
+      html+=rangeRow('光效(lm/W)','efficacy',f.efficacy,30,150,1);
+    } else if(f.type==='strip'){
+      html+=rangeRow('功率(W/m)','power',f.power,1,30,1);
+      html+=rangeRow('光效(lm/W)','efficacy',f.efficacy,30,150,1);
+      html+=rangeRow('洗墙深度(m)','washDepth',f.washDepth,0.3,5,0.1);
+      html+=segRow('方向','direction',f.direction,[['normal','正向'],['flip','反向'],['both','双向']]);
+      html+=segRow('安装方式','mountType',f.mountType||'recess',[
+        ['recess','回光槽'],['upglow','双眼皮上照'],['recess45','回光槽45°斜照'],['linear','线性灯']
+      ]);
+      html+=`<div class="readout">长度：<b>${(f.length||0).toFixed(2)}m</b> · 功率：<b>${((f.length||0)*f.power).toFixed(1)}W</b> · 光效折损：<b>${Math.round((STRIP_MOUNT[f.mountType]||STRIP_MOUNT.recess).factor*100)}%</b></div>`;
+    } else if(f.type==='flood'){
+      html+=rangeRow('功率(W)','power',f.power,1,100,1);
+      html+=rangeRow('光效(lm/W)','efficacy',f.efficacy,30,150,1);
+    } else if(f.type==='grille'){
+      html+=segRow('光束角','beam',String(f.beam),[['24','24°'],['36','36°']]);
+      html+=rangeRow('功率(W)','power',f.power,1,100,1);
+      html+=rangeRow('光效(lm/W)','efficacy',f.efficacy,30,150,1);
+    } else if(f.type==='sample'){
+      html+=`<div class="readout">照度：<b>${Math.round(f.lux)} lx</b></div>`;
+      html+=rangeRow('取样高度(m)','sampleHeight',f.sampleHeight!=null?f.sampleHeight:0.7,0,state.height,0.1);
+    } else if(f.type==='wall' || (f.pts && !f.x && !f.x1)){
+      html+=`<div class="prop-row"><label>空间名称</label><input type="text" id="wallName" value="${f.name||''}" placeholder="如：客厅"></div>`;
+      html+=`<div class="readout">面积：<b>${(polygonArea(f.pts)/Math.pow(state.scaleFactor||100,2)).toFixed(2)} m²</b></div>`;
+    }
+  }
+
+  content.innerHTML=html;
+
+  // 列表点击高亮
+  content.querySelectorAll('.sel-list li').forEach(li=>{
+    li.onclick=()=>{ state.highlightId=li.dataset.id; updateProps(); render(); };
+  });
+
+  // 批量色温
+  content.querySelectorAll('[data-batchcolor]').forEach(btn=>{
+    btn.onclick=()=>{
+      const c=btn.dataset.batchcolor;
+      state.selection.forEach(o=>{ if(o.type!=='wall'&&o.type!=='sample') o.color=c; });
+      updateProps(); render();
+    };
+  });
+  // 批量光束角
+  content.querySelectorAll('[data-batchbeam]').forEach(btn=>{
+    btn.onclick=()=>{
+      const b=parseInt(btn.dataset.batchbeam);
+      state.selection.forEach(o=>{ if(o.type==='spot'){ o.beam=b; o.radius=BEAM_DIAM[b]/2*(state.scaleFactor||100); } });
+      updateProps(); render();
+    };
+  });
+
+  // 批量滑块（data-batch 标记）
+  content.querySelectorAll('input[type=range][data-batch]').forEach(inp=>{
+    inp.oninput=()=>{
+      const k=inp.dataset.key, v=parseFloat(inp.value);
+      state.selection.forEach(o=>{ if(o.type!=='wall'&&o.type!=='sample') o[k]=v; });
+      state.samples.forEach(s=>computeSample(s));
+      updateProps(); render();
+    };
+  });
+
+  // 空间命名输入（不能重新生成innerHTML，否则输入框失焦）
+  const wallNameInput=content.querySelector('#wallName');
+  if(wallNameInput){
+    wallNameInput.oninput=()=>{
+      state.selection[0].name=wallNameInput.value;
+      updateSpaceReadout(); render();
+    };
+  }
+
+  // 单选滑块（非批量）
+  content.querySelectorAll('input[type=range]').forEach(inp=>{
+    if(inp.dataset.batch || inp.id==='batchPower') return;
+    inp.oninput=()=>{
+      const f=state.selection[0];
+      f[inp.dataset.key]=parseFloat(inp.value);
+      if(inp.dataset.key==='beam') f.radius=BEAM_DIAM[f.beam]/2*(state.scaleFactor||100);
+      if(inp.dataset.key==='sampleHeight'){ f.sampleHeight=parseFloat(inp.value); }
+      if(f.type==='sample') computeSample(f);
+      updateProps(); render();
+    };
+  });
+  // 单选seg
+  content.querySelectorAll('.seg button[data-key]').forEach(btn=>{
+    btn.onclick=()=>{
+      const f=state.selection[0];
+      const k=btn.dataset.key,v=btn.dataset.val;
+      if(k==='beam'){f.beam=parseInt(v);f.radius=BEAM_DIAM[f.beam]/2*(state.scaleFactor||100);}
+      else if(k==='direction'){f.direction=v;}
+      else if(k==='mountType'){f.mountType=v;}
+      else if(k==='color'){f.color=v;}
+      updateProps(); render();
+    };
+  });
+}
+
+function segRow(label,key,val,opts){
+  let h=`<div class="prop-row"><label>${label}</label><div class="seg">`;
+  for(const[v,txt]of opts){h+=`<button data-key="${key}" data-val="${v}" class="${val===v?'on':''}">${txt}</button>`;}
+  return h+`</div></div>`;
+}
+function rangeRow(label,key,val,min,max,step,isBatch){
+  return `<div class="prop-row"><label>${label}：<b>${val}</b></label><input type="range" data-key="${key}" ${isBatch?'data-batch="1"':''} min="${min}" max="${max}" step="${step}" value="${val}"></div>`;
+}
+
+/* ================= 工具 ================= */
+function hexToRgb(hex){const h=hex.replace('#','');return{r:parseInt(h.substring(0,2),16),g:parseInt(h.substring(2,4),16),b:parseInt(h.substring(4,6),16)};}
+function hexToRgbaStr(hex,a){const c=hexToRgb(hex);return`rgba(${c.r},${c.g},${c.b},${a})`;}
+
+/* ================= 反馈入口 ================= */
+document.getElementById('btnFeedback').onclick=()=>{
+  const msg='感谢使用灯光设计可视化工具！\n\n使用中遇到问题或有建议，欢迎反馈给我：\n\n• 微信群 / 私聊：直接 @我 说明遇到的问题\n• 建议附上：操作步骤 + 期望效果 + 截图\n\n你的反馈会帮助我不断改进这个工具。';
+  alert(msg);
+};
+
+/* ================= 初始化 ================= */
+resizeCanvas();updateProps();updateHint();updateScaleReadout();renderFixtureParams();
+</script>
+</body>
+</html>
